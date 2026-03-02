@@ -6,9 +6,11 @@ const API_BASE_URL = 'http://localhost:5000/api';
 // Async thunks for API calls
 export const fetchChartData = createAsyncThunk(
   'bitcoin/fetchChartData',
-  async (_, { rejectWithValue }) => {
+  async ({ days, currency }, { rejectWithValue }) => {
     try {
-      const response = await axios.get(`${API_BASE_URL}/bitcoin/chart_data`);
+      const response = await axios.get(`${API_BASE_URL}/bitcoin/chart_data`, {
+        params: { days, currency }
+      });
       return response.data;
     } catch (error) {
       return rejectWithValue(error.response?.data?.error || 'Failed to fetch chart data');
@@ -18,9 +20,11 @@ export const fetchChartData = createAsyncThunk(
 
 export const fetchMarketSummary = createAsyncThunk(
   'bitcoin/fetchMarketSummary',
-  async (_, { rejectWithValue }) => {
+  async (currency, { rejectWithValue }) => {
     try {
-      const response = await axios.get(`${API_BASE_URL}/bitcoin/market_summary`);
+      const response = await axios.get(`${API_BASE_URL}/bitcoin/market_summary`, {
+        params: { currency }
+      });
       return response.data;
     } catch (error) {
       return rejectWithValue(error.response?.data?.error || 'Failed to fetch market summary');
@@ -66,11 +70,12 @@ export const fetchMacroIndicators = createAsyncThunk(
 
 export const generatePrediction = createAsyncThunk(
   'bitcoin/generatePrediction',
-  async ({ investmentAmount, daysAhead }, { rejectWithValue }) => {
+  async ({ investmentAmount, daysAhead, currency }, { rejectWithValue }) => {
     try {
       const response = await axios.post(`${API_BASE_URL}/bitcoin/predict`, {
         investment_amount: investmentAmount,
-        days_ahead: daysAhead
+        days_ahead: daysAhead,
+        currency: currency
       });
       return response.data;
     } catch (error) {
@@ -114,6 +119,7 @@ const initialState = {
   selectedTimeframe: '30d',
   selectedInvestmentAmount: 1000,
   selectedDaysAhead: 30,
+  selectedCurrency: 'USD',
 };
 
 const bitcoinSlice = createSlice({
@@ -128,6 +134,9 @@ const bitcoinSlice = createSlice({
     },
     setSelectedDaysAhead: (state, action) => {
       state.selectedDaysAhead = action.payload;
+    },
+    setSelectedCurrency: (state, action) => {
+      state.selectedCurrency = action.payload;
     },
     clearPrediction: (state) => {
       state.prediction = null;
@@ -239,6 +248,7 @@ export const {
   setSelectedTimeframe,
   setSelectedInvestmentAmount,
   setSelectedDaysAhead,
+  setSelectedCurrency,
   clearPrediction,
   clearErrors
 } = bitcoinSlice.actions;

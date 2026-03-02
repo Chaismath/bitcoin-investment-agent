@@ -1,10 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
-import { 
-  fetchMarketSummary, 
-  fetchTechnicalIndicators, 
+import {
+  fetchMarketSummary,
+  fetchTechnicalIndicators,
   fetchOnchainMetrics,
-  fetchMacroIndicators 
+  fetchMacroIndicators,
+  setSelectedCurrency,
+  fetchChartData
 } from '../store/slices/bitcoinSlice';
 import PriceChart from './PriceChart';
 import StrategyEngine from './StrategyEngine';
@@ -14,7 +16,7 @@ const Dashboard = () => {
   const dispatch = useDispatch();
   const [socket, setSocket] = useState(null);
   const [isConnected, setIsConnected] = useState(false);
-  
+
   const {
     marketSummary,
     marketSummaryLoading,
@@ -23,7 +25,9 @@ const Dashboard = () => {
     onchainMetrics,
     onchainMetricsLoading,
     macroIndicators,
-    macroIndicatorsLoading
+    macroIndicatorsLoading,
+    selectedCurrency,
+    selectedTimeframe
   } = useSelector(state => state.bitcoin);
 
   // Initialize WebSocket connection
@@ -60,18 +64,23 @@ const Dashboard = () => {
     };
   }, []);
 
-  // Fetch initial data
+  // Fetch initial data and re-fetch on currency or timeframe change
   useEffect(() => {
-    dispatch(fetchMarketSummary());
+    dispatch(fetchMarketSummary(selectedCurrency));
     dispatch(fetchTechnicalIndicators());
     dispatch(fetchOnchainMetrics());
     dispatch(fetchMacroIndicators());
-  }, [dispatch]);
+    dispatch(fetchChartData({ days: selectedTimeframe.replace('d', ''), currency: selectedCurrency }));
+  }, [dispatch, selectedCurrency, selectedTimeframe]);
+
+  const handleCurrencyChange = (e) => {
+    dispatch(setSelectedCurrency(e.target.value));
+  };
 
   const formatCurrency = (value) => {
     return new Intl.NumberFormat('en-US', {
       style: 'currency',
-      currency: 'USD',
+      currency: selectedCurrency,
       minimumFractionDigits: 2,
       maximumFractionDigits: 2
     }).format(value);
@@ -103,13 +112,27 @@ const Dashboard = () => {
               <h1 className="text-3xl font-bold text-gray-900">Bitcoin Investment Agent</h1>
               <p className="text-gray-600">AI-Powered Bitcoin Investment Analysis & Strategy</p>
             </div>
-            <div className="flex items-center space-x-4">
-              <div className={`flex items-center space-x-2 ${
-                isConnected ? 'text-green-600' : 'text-red-600'
-              }`}>
-                <div className={`w-2 h-2 rounded-full ${
-                  isConnected ? 'bg-green-500' : 'bg-red-500'
-                }`}></div>
+            <div className="flex items-center space-x-6">
+              {/* Currency Selector */}
+              <div className="flex items-center space-x-2">
+                <label htmlFor="currency-select" className="text-sm font-medium text-gray-700">Currency:</label>
+                <select
+                  id="currency-select"
+                  value={selectedCurrency}
+                  onChange={handleCurrencyChange}
+                  className="block w-24 pl-3 pr-10 py-1 text-base border-gray-300 focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm rounded-md"
+                >
+                  <option value="USD">USD ($)</option>
+                  <option value="INR">INR (₹)</option>
+                  <option value="EUR">EUR (€)</option>
+                  <option value="GBP">GBP (£)</option>
+                </select>
+              </div>
+
+              <div className={`flex items-center space-x-2 ${isConnected ? 'text-green-600' : 'text-red-600'
+                }`}>
+                <div className={`w-2 h-2 rounded-full ${isConnected ? 'bg-green-500' : 'bg-red-500'
+                  }`}></div>
                 <span className="text-sm font-medium">
                   {isConnected ? 'Connected' : 'Disconnected'}
                 </span>
@@ -134,9 +157,8 @@ const Dashboard = () => {
               </div>
               <div className="text-center">
                 <p className="text-sm text-gray-600">24h Change</p>
-                <p className={`text-2xl font-bold ${
-                  marketSummary.price_change_24h >= 0 ? 'text-green-600' : 'text-red-600'
-                }`}>
+                <p className={`text-2xl font-bold ${marketSummary.price_change_24h >= 0 ? 'text-green-600' : 'text-red-600'
+                  }`}>
                   {formatPercentage(marketSummary.price_change_24h)}
                 </p>
               </div>
@@ -184,7 +206,7 @@ const Dashboard = () => {
                   </div>
                 </div>
               </div>
-              
+
               <div>
                 <h3 className="text-lg font-semibold text-gray-700 mb-2">Moving Averages</h3>
                 <div className="space-y-2">
@@ -202,15 +224,14 @@ const Dashboard = () => {
                   </div>
                   <div className="flex justify-between">
                     <span className="text-gray-600">Golden Cross:</span>
-                    <span className={`font-semibold ${
-                      technicalIndicators.patterns.golden_cross ? 'text-green-600' : 'text-gray-600'
-                    }`}>
+                    <span className={`font-semibold ${technicalIndicators.patterns.golden_cross ? 'text-green-600' : 'text-gray-600'
+                      }`}>
                       {technicalIndicators.patterns.golden_cross ? 'Yes' : 'No'}
                     </span>
                   </div>
                 </div>
               </div>
-              
+
               <div>
                 <h3 className="text-lg font-semibold text-gray-700 mb-2">Bollinger Bands</h3>
                 <div className="space-y-2">
@@ -249,8 +270,8 @@ const Dashboard = () => {
                   {onchainMetrics.summary.mvrv_ratio.toFixed(2)}
                 </p>
                 <p className="text-xs text-gray-500">
-                  {onchainMetrics.summary.mvrv_ratio < 1 ? 'Undervalued' : 
-                   onchainMetrics.summary.mvrv_ratio > 3 ? 'Overvalued' : 'Fair Value'}
+                  {onchainMetrics.summary.mvrv_ratio < 1 ? 'Undervalued' :
+                    onchainMetrics.summary.mvrv_ratio > 3 ? 'Overvalued' : 'Fair Value'}
                 </p>
               </div>
               <div className="text-center">
@@ -278,7 +299,7 @@ const Dashboard = () => {
           <div className="lg:col-span-1">
             <PriceChart />
           </div>
-          
+
           {/* Strategy Engine */}
           <div className="lg:col-span-1">
             <StrategyEngine />

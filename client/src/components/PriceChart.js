@@ -15,7 +15,7 @@ import { fetchChartData } from '../store/slices/bitcoinSlice';
 
 const PriceChart = () => {
   const dispatch = useDispatch();
-  const { chartData, chartDataLoading, chartDataError } = useSelector(state => state.bitcoin);
+  const { chartData, chartDataLoading, chartDataError, selectedCurrency, selectedTimeframe } = useSelector(state => state.bitcoin);
   const [showIndicators, setShowIndicators] = useState({
     sma50: true,
     sma200: true,
@@ -24,13 +24,13 @@ const PriceChart = () => {
   });
 
   useEffect(() => {
-    dispatch(fetchChartData());
-  }, [dispatch]);
+    dispatch(fetchChartData({ days: selectedTimeframe.replace('d', ''), currency: selectedCurrency }));
+  }, [dispatch, selectedCurrency, selectedTimeframe]);
 
   const formatPrice = (value) => {
     return new Intl.NumberFormat('en-US', {
       style: 'currency',
-      currency: 'USD',
+      currency: selectedCurrency,
       minimumFractionDigits: 2,
       maximumFractionDigits: 2
     }).format(value);
@@ -97,7 +97,7 @@ const PriceChart = () => {
             <input
               type="checkbox"
               checked={showIndicators.sma50}
-              onChange={(e) => setShowIndicators({...showIndicators, sma50: e.target.checked})}
+              onChange={(e) => setShowIndicators({ ...showIndicators, sma50: e.target.checked })}
               className="mr-2"
             />
             <span className="text-sm">SMA 50</span>
@@ -106,7 +106,7 @@ const PriceChart = () => {
             <input
               type="checkbox"
               checked={showIndicators.sma200}
-              onChange={(e) => setShowIndicators({...showIndicators, sma200: e.target.checked})}
+              onChange={(e) => setShowIndicators({ ...showIndicators, sma200: e.target.checked })}
               className="mr-2"
             />
             <span className="text-sm">SMA 200</span>
@@ -115,7 +115,7 @@ const PriceChart = () => {
             <input
               type="checkbox"
               checked={showIndicators.bb}
-              onChange={(e) => setShowIndicators({...showIndicators, bb: e.target.checked})}
+              onChange={(e) => setShowIndicators({ ...showIndicators, bb: e.target.checked })}
               className="mr-2"
             />
             <span className="text-sm">Bollinger Bands</span>
@@ -124,7 +124,7 @@ const PriceChart = () => {
             <input
               type="checkbox"
               checked={showIndicators.volume}
-              onChange={(e) => setShowIndicators({...showIndicators, volume: e.target.checked})}
+              onChange={(e) => setShowIndicators({ ...showIndicators, volume: e.target.checked })}
               className="mr-2"
             />
             <span className="text-sm">Volume</span>
@@ -136,19 +136,19 @@ const PriceChart = () => {
         <ResponsiveContainer width="100%" height="100%">
           <LineChart data={chartData}>
             <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
-            <XAxis 
-              dataKey="timestamp" 
+            <XAxis
+              dataKey="timestamp"
               tickFormatter={formatDate}
               stroke="#666"
             />
-            <YAxis 
+            <YAxis
               domain={['dataMin * 0.95', 'dataMax * 1.05']}
               tickFormatter={(value) => formatPrice(value)}
               stroke="#666"
             />
             <Tooltip content={<CustomTooltip />} />
             <Legend />
-            
+
             {/* Price line */}
             <Line
               type="monotone"
@@ -158,7 +158,7 @@ const PriceChart = () => {
               dot={false}
               name="Bitcoin Price"
             />
-            
+
             {/* SMA 50 */}
             {showIndicators.sma50 && (
               <Line
@@ -170,7 +170,7 @@ const PriceChart = () => {
                 name="SMA 50"
               />
             )}
-            
+
             {/* SMA 200 */}
             {showIndicators.sma200 && (
               <Line
@@ -182,7 +182,7 @@ const PriceChart = () => {
                 name="SMA 200"
               />
             )}
-            
+
             {/* Bollinger Bands */}
             {showIndicators.bb && (
               <>
@@ -226,13 +226,13 @@ const PriceChart = () => {
           <ResponsiveContainer width="100%" height="100%">
             <LineChart data={chartData}>
               <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
-              <XAxis 
-                dataKey="timestamp" 
+              <XAxis
+                dataKey="timestamp"
                 tickFormatter={formatDate}
                 stroke="#666"
               />
               <YAxis stroke="#666" />
-              <Tooltip 
+              <Tooltip
                 formatter={(value) => [new Intl.NumberFormat().format(value), 'Volume']}
                 labelFormatter={(label) => formatDate(label)}
               />

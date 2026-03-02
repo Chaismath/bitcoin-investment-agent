@@ -37,6 +37,19 @@ socketio = SocketIO(app, cors_allowed_origins=["http://localhost:3000", "http://
 # Initialize data fetcher
 data_fetcher = DataFetcher()
 
+# Currency conversion rates (relative to USD)
+CURRENCY_RATES = {
+    'USD': 1.0,
+    'INR': 83.5,
+    'EUR': 0.92,
+    'GBP': 0.79
+}
+
+def convert_currency(value, target_currency='USD'):
+    """Convert USD value to target currency"""
+    rate = CURRENCY_RATES.get(target_currency.upper(), 1.0)
+    return value * rate
+
 @app.route('/')
 def index():
     """Serve the main dashboard page"""
@@ -62,6 +75,7 @@ def get_chart_data():
     Get Bitcoin chart data with technical indicators
     Returns historical data ready for charting
     """
+    currency = request.args.get('currency', 'USD').upper()
     try:
         logger.info("Fetching chart data...")
         
@@ -85,33 +99,33 @@ def get_chart_data():
         ohlc_data['bb_upper'] = ohlc_data['bb_middle'] + (bb_std_val * bb_std)
         ohlc_data['bb_lower'] = ohlc_data['bb_middle'] - (bb_std_val * bb_std)
         
-        # Prepare chart data
+        # Prepare chart data with currency conversion
         chart_data = []
         for _, row in ohlc_data.iterrows():
             chart_data.append({
                 'timestamp': row['timestamp'].isoformat(),
-                'open': float(row['open']),
-                'high': float(row['high']),
-                'low': float(row['low']),
-                'close': float(row['close']),
+                'open': convert_currency(float(row['open']), currency),
+                'high': convert_currency(float(row['high']), currency),
+                'low': convert_currency(float(row['low']), currency),
+                'close': convert_currency(float(row['close']), currency),
                 'volume': float(row['volume']),
-                'sma_50': float(row.get('sma_50', row['close'])),
-                'sma_200': float(row.get('sma_200', row['close'])),
+                'sma_50': convert_currency(float(row.get('sma_50', row['close'])), currency),
+                'sma_200': convert_currency(float(row.get('sma_200', row['close'])), currency),
                 'rsi_14': float(row.get('rsi_14', 50)),
-                'macd': float(row.get('macd', 0)),
-                'macd_signal': float(row.get('macd_signal', 0)),
-                'bb_upper': float(row.get('bb_upper', row['close'])),
-                'bb_lower': float(row.get('bb_lower', row['close'])),
-                'bb_middle': float(row.get('bb_middle', row['close']))
+                'macd': convert_currency(float(row.get('macd', 0)), currency),
+                'macd_signal': convert_currency(float(row.get('macd_signal', 0)), currency),
+                'bb_upper': convert_currency(float(row.get('bb_upper', row['close'])), currency),
+                'bb_lower': convert_currency(float(row.get('bb_lower', row['close'])), currency),
+                'bb_middle': convert_currency(float(row.get('bb_middle', row['close'])), currency)
             })
         
         # Get latest data for summary
         latest = ohlc_data.iloc[-1]
         summary = {
-            'current_price': float(latest['close']),
-            'price_change_24h': float(np.random.normal(0, 5)),  # Mock 24h change
+            'current_price': convert_currency(float(latest['close']), currency),
+            'price_change_24h': float(np.random.normal(0, 5)),  # Mock 24h change (percent)
             'volume_24h': float(latest['volume']),
-            'market_cap_estimate': float(latest['close'] * latest['volume'] * 1000)
+            'market_cap_estimate': convert_currency(float(latest['close'] * latest['volume'] * 1000), currency)
         }
         
         return jsonify({
@@ -138,6 +152,7 @@ def predict_bitcoin():
         
         investment_amount = float(data.get('investment_amount', 1000))
         days_ahead = int(data.get('days_ahead', 30))
+        currency = data.get('currency', 'USD').upper()
         
         # Validate inputs
         if investment_amount <= 0:
@@ -148,15 +163,17 @@ def predict_bitcoin():
         
         logger.info(f"Generating prediction: ${investment_amount} for {days_ahead} days")
         
-        # Get current price from mock data
+        # Get current price from mock data and convert to selected currency
         ohlc_data = data_fetcher.get_bitcoin_ohlc(days='7')
-        current_price = float(ohlc_data['close'].iloc[-1])
+        current_price_usd = float(ohlc_data['close'].iloc[-1])
+        current_price = convert_currency(current_price_usd, currency)
         
-        # Generate mock prediction
-        price_change_percent = np.random.normal(0, 20)  # Random price change
-        predicted_price = current_price * (1 + price_change_percent / 100)
+        # Generate mock prediction (in USD first, then convert)
+        price_change_percent = np.random.normal(0, 20)  
+        predicted_price_usd = current_price_usd * (1 + price_change_percent / 100)
+        predicted_price = convert_currency(predicted_price_usd, currency)
         
-        # Calculate investment analysis
+        # Calculate investment analysis (Everything in the selected currency)
         shares_purchased = investment_amount / current_price
         final_value = shares_purchased * predicted_price
         profit_loss = final_value - investment_amount
@@ -166,7 +183,8 @@ def predict_bitcoin():
         daily_predictions = []
         for day in range(1, days_ahead + 1):
             daily_change = np.random.normal(price_change_percent / days_ahead, 2)
-            daily_price = current_price * (1 + daily_change / 100)
+            daily_price_usd = current_price_usd * (1 + daily_change / 100)
+            daily_price = convert_currency(daily_price_usd, currency)
             daily_predictions.append({
                 'day': day,
                 'predicted_price': float(daily_price),
@@ -240,19 +258,20 @@ def predict_bitcoin():
 @app.route('/api/bitcoin/market_summary')
 def get_market_summary():
     """Get current market summary"""
+    currency = request.args.get('currency', 'USD').upper()
     try:
         ohlc_data = data_fetcher.get_bitcoin_ohlc(days='7')
         latest = ohlc_data.iloc[-1]
         
         summary = {
             'success': True,
-            'current_price': float(latest['close']),
+            'current_price': convert_currency(float(latest['close']), currency),
             'price_change_24h': float(np.random.normal(0, 5)),
             'volume_24h': float(latest['volume']),
             'rsi_14': float(50 + np.random.normal(0, 10)),
-            'sma_50': float(latest['close'] * (1 + np.random.normal(0, 0.05))),
-            'sma_200': float(latest['close'] * (1 + np.random.normal(0, 0.1))),
-            'market_cap_estimate': float(latest['close'] * latest['volume'] * 1000),
+            'sma_50': convert_currency(float(latest['close'] * (1 + np.random.normal(0, 0.05))), currency),
+            'sma_200': convert_currency(float(latest['close'] * (1 + np.random.normal(0, 0.1))), currency),
+            'market_cap_estimate': convert_currency(float(latest['close'] * latest['volume'] * 1000), currency),
             'timestamp': latest['timestamp'].isoformat()
         }
         
@@ -265,6 +284,7 @@ def get_market_summary():
 @app.route('/api/bitcoin/technical_indicators')
 def get_technical_indicators():
     """Get latest technical indicators"""
+    currency = request.args.get('currency', 'USD').upper()
     try:
         ohlc_data = data_fetcher.get_bitcoin_ohlc(days='7')
         latest = ohlc_data.iloc[-1]
@@ -272,20 +292,20 @@ def get_technical_indicators():
         indicators = {
             'rsi_14': float(50 + np.random.normal(0, 10)),
             'rsi_21': float(50 + np.random.normal(0, 10)),
-            'macd': float(np.random.normal(0, 100)),
-            'macd_signal': float(np.random.normal(0, 100)),
-            'macd_histogram': float(np.random.normal(0, 50)),
-            'sma_50': float(latest['close'] * (1 + np.random.normal(0, 0.05))),
-            'sma_200': float(latest['close'] * (1 + np.random.normal(0, 0.1))),
-            'bb_upper': float(latest['close'] * (1 + np.random.uniform(0.05, 0.15))),
-            'bb_lower': float(latest['close'] * (1 - np.random.uniform(0.05, 0.15))),
-            'bb_middle': float(latest['close']),
+            'macd': convert_currency(float(np.random.normal(0, 100)), currency),
+            'macd_signal': convert_currency(float(np.random.normal(0, 100)), currency),
+            'macd_histogram': convert_currency(float(np.random.normal(0, 50)), currency),
+            'sma_50': convert_currency(float(latest['close'] * (1 + np.random.normal(0, 0.05))), currency),
+            'sma_200': convert_currency(float(latest['close'] * (1 + np.random.normal(0, 0.1))), currency),
+            'bb_upper': convert_currency(float(latest['close'] * (1 + np.random.uniform(0.05, 0.15))), currency),
+            'bb_lower': convert_currency(float(latest['close'] * (1 - np.random.uniform(0.05, 0.15))), currency),
+            'bb_middle': convert_currency(float(latest['close']), currency),
             'bb_width': float(np.random.uniform(0.1, 0.3)),
             'bb_position': float(np.random.uniform(0.2, 0.8)),
             'stoch_k': float(50 + np.random.normal(0, 15)),
             'stoch_d': float(50 + np.random.normal(0, 15)),
             'williams_r': float(-50 + np.random.normal(0, 20)),
-            'atr': float(latest['close'] * np.random.uniform(0.01, 0.05)),
+            'atr': convert_currency(float(latest['close'] * np.random.uniform(0.01, 0.05)), currency),
             'cci': float(np.random.normal(0, 100)),
             'volume_ratio': float(np.random.uniform(0.5, 2.0)),
             'volatility_7d': float(np.random.uniform(0.1, 0.5)),

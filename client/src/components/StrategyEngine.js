@@ -4,12 +4,13 @@ import { generatePrediction, setSelectedInvestmentAmount, setSelectedDaysAhead, 
 
 const StrategyEngine = () => {
   const dispatch = useDispatch();
-  const { 
-    prediction, 
-    predictionLoading, 
+  const {
+    prediction,
+    predictionLoading,
     predictionError,
     selectedInvestmentAmount,
-    selectedDaysAhead
+    selectedDaysAhead,
+    selectedCurrency
   } = useSelector(state => state.bitcoin);
 
   const [investmentAmount, setInvestmentAmount] = useState(selectedInvestmentAmount);
@@ -19,9 +20,10 @@ const StrategyEngine = () => {
     e.preventDefault();
     dispatch(setSelectedInvestmentAmount(investmentAmount));
     dispatch(setSelectedDaysAhead(daysAhead));
-    dispatch(generatePrediction({ 
-      investmentAmount: parseFloat(investmentAmount), 
-      daysAhead: parseInt(daysAhead) 
+    dispatch(generatePrediction({
+      investmentAmount: parseFloat(investmentAmount),
+      daysAhead: parseInt(daysAhead),
+      currency: selectedCurrency
     }));
   };
 
@@ -32,7 +34,7 @@ const StrategyEngine = () => {
   const formatCurrency = (value) => {
     return new Intl.NumberFormat('en-US', {
       style: 'currency',
-      currency: 'USD',
+      currency: selectedCurrency,
       minimumFractionDigits: 2,
       maximumFractionDigits: 2
     }).format(value);
@@ -60,13 +62,13 @@ const StrategyEngine = () => {
   return (
     <div className="bg-white rounded-lg shadow-lg p-6">
       <h2 className="text-2xl font-bold text-gray-800 mb-6">Investment Strategy Engine</h2>
-      
+
       {/* Input Form */}
       <form onSubmit={handleSubmit} className="mb-6">
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-2">
-              Investment Amount (USD)
+              Investment Amount ({selectedCurrency})
             </label>
             <input
               type="number"
@@ -98,7 +100,7 @@ const StrategyEngine = () => {
             </select>
           </div>
         </div>
-        
+
         <div className="flex space-x-4">
           <button
             type="submit"
@@ -153,9 +155,8 @@ const StrategyEngine = () => {
               </div>
               <div className="text-center">
                 <p className="text-sm text-gray-600">Price Change</p>
-                <p className={`text-xl font-bold ${
-                  prediction.predictions.price_change_percent >= 0 ? 'text-green-600' : 'text-red-600'
-                }`}>
+                <p className={`text-xl font-bold ${prediction.predictions.price_change_percent >= 0 ? 'text-green-600' : 'text-red-600'
+                  }`}>
                   {formatPercentage(prediction.predictions.price_change_percent)}
                 </p>
               </div>
@@ -180,17 +181,15 @@ const StrategyEngine = () => {
               </div>
               <div>
                 <p className="text-sm text-gray-600">Profit/Loss</p>
-                <p className={`text-lg font-semibold ${
-                  prediction.investment_analysis.profit_loss >= 0 ? 'text-green-600' : 'text-red-600'
-                }`}>
+                <p className={`text-lg font-semibold ${prediction.investment_analysis.profit_loss >= 0 ? 'text-green-600' : 'text-red-600'
+                  }`}>
                   {formatCurrency(prediction.investment_analysis.profit_loss)}
                 </p>
               </div>
               <div>
                 <p className="text-sm text-gray-600">Return Percentage</p>
-                <p className={`text-lg font-semibold ${
-                  prediction.investment_analysis.profit_loss_percent >= 0 ? 'text-green-600' : 'text-red-600'
-                }`}>
+                <p className={`text-lg font-semibold ${prediction.investment_analysis.profit_loss_percent >= 0 ? 'text-green-600' : 'text-red-600'
+                  }`}>
                   {formatPercentage(prediction.investment_analysis.profit_loss_percent)}
                 </p>
               </div>
@@ -244,10 +243,9 @@ const StrategyEngine = () => {
                       <td className="px-4 py-2 font-semibold">
                         {formatCurrency(dayPred.predicted_price)}
                       </td>
-                      <td className={`px-4 py-2 ${
-                        ((dayPred.predicted_price - prediction.current_price) / prediction.current_price * 100) >= 0 
+                      <td className={`px-4 py-2 ${((dayPred.predicted_price - prediction.current_price) / prediction.current_price * 100) >= 0
                           ? 'text-green-600' : 'text-red-600'
-                      }`}>
+                        }`}>
                         {formatPercentage(
                           (dayPred.predicted_price - prediction.current_price) / prediction.current_price * 100
                         )}
